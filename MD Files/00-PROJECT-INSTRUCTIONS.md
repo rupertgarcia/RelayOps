@@ -43,6 +43,25 @@ If a file conflicts with something said earlier in a chat, the file wins.
 7. If you are unsure about a library API or version, say so and tell me which
    doc page to check instead of guessing.
 8. End every slice by outputting a LEDGER entry (format in LEDGER.md).
+9. Document session/auth details explicitly: access-token lifetime,
+   refresh-token rotation and revocation, and what happens to an
+   already-logged-in session when a role or tenant status changes mid-session.
+10. Treat deployment, configuration, and observability as real design
+    decisions, not afterthoughts: say where this runs in production, how
+    migrations and secrets are handled, and what's actually logged or
+    alerted on.
+11. Every slice number you reference anywhere must map to a number in
+    02-SLICES.md. If something doesn't fit a listed slice, say so explicitly
+    — never drop it silently.
+12. Be consistent about where raw SQL is allowed. If one piece needs an
+    exception to a stated restriction, say so explicitly rather than
+    leaving two statements to quietly disagree.
+13. Define status/semantic terms precisely on first use — e.g., state
+    plainly whether a notification's "sent" status means "pushed to the
+    socket" or "confirmed received."
+14. Cover failure behavior outside the main happy paths: a failed
+    background job, a dropped socket mid-mutation, a storage-provider
+    outage during upload.
 
 ## Definition of done (whole project)
 Deployed demo, seeded data, architecture diagram, README with design

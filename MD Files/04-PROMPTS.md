@@ -21,6 +21,54 @@ Be concise. Tables over prose. Flag every assumption and anything I should
 decide myself. Output as one markdown file.
 
 ---
+## 1b. Architecture gap-fill prompt (after Slice P, before Slice 0 — strongest model)
+
+Read the current ARCHITECTURE.md, the updated 01-SPEC.md, and
+00-PROJECT-INSTRUCTIONS.md (all attached). Do not rewrite sections that
+already handle a topic correctly, and do not regenerate the document from
+scratch. Add a dedicated section or table row, in the existing document's
+own style, for every requirement below that ARCHITECTURE.md does not yet
+address:
+
+1. Version-check behavior on a newly created work order (no prior version
+   to validate against).
+2. Socket subscription revocation when a technician is reassigned off a job.
+3. SLA pause-time accounting vs. priority-driven dueAt recalculation, defined
+   together so they can't drift out of sync.
+4. QC-recording endpoint fields aligned with the transition guard that
+   depends on them.
+5. SLA duplicate-claim path reading work-order state inside the same
+   transaction that claims the event.
+6. SLA threshold validation bounds (min/max minutes).
+7. Precise, written formula for every analytics metric.
+8. Tenant suspension invalidating existing REST sessions and open sockets
+   immediately, not just blocking new logins.
+9. Whether tenant scoping covers nested include/relation filters.
+10. Device ownership validated against the specific customer on the same
+    work order.
+11. Full customer-invitation lifecycle (credential delivery, identity
+    verification, activation, expired/reused invite handling).
+12. An explicit customer-facing data contract per endpoint/event (which
+    fields a customer must never receive).
+13. Upload lifecycle: file validation, cleanup of unconfirmed uploads,
+    verification of confirmed uploads against storage.
+14. Notification "sent" semantics: pushed-to-socket vs. delivery-confirmed.
+15. The seed script's relationship to the tenant-context mechanism.
+16. General error handling outside the main REST/SLA happy paths.
+17. Tenant timezone field's actual effect, if any, beyond display.
+18. Confirm every slice number referenced anywhere in the document maps to
+    02-SLICES.md (Attachments and customer portal are Slice 8; Analytics is
+    Slice 7). If a feature doesn't fit a listed slice, say so explicitly.
+
+Where ARCHITECTURE.md is ambiguous or silent on one of these, write the
+missing piece. Where it's already correct, write one line confirming that
+and move on — don't pad the response restating what's already there.
+
+End with a short changelog: sections added, sections left untouched, and
+any of the 18 items that still need a decision from me before they can be
+specified.
+
+---
 ## 2. Slice start prompt (new chat for every slice)
 
 Read LEDGER.md and ARCHITECTURE.md. We are doing Slice <N>: <name>

@@ -26,7 +26,8 @@ Done when: `docker compose up` works, API and web both start, CI is green.
 - Guards that read tenant and role from the session
 - Seed script: two tenants with users in every role
 Done when: login works, guarded routes reject wrong roles, a Jest test shows
-tenant A user cannot hit tenant B route.
+tenant A user cannot hit tenant B route, and a test shows a suspended
+tenant's existing session is rejected on its next request.
 
 ## Slice 2: Schema and work-order CRUD  [STRONG for schema, LIGHT for CRUD]
 - Prisma models: WorkOrder (with version, dueAt), Customer, Device, Comment,
@@ -43,7 +44,9 @@ Done when: unit tests cover every valid and invalid transition, and a QC-bypass 
 - version check inside transactions, 409 on stale update
 - Socket.IO gateway: auth on connect, tenant rooms, event broadcasting
 - Test: two concurrent updates, exactly one wins
-Done when: the concurrency test passes and a second browser sees updates live.
+Done when: the concurrency test passes, a second browser sees updates live,
+and a test shows a reassigned technician's existing socket subscription to
+that job stops receiving further events.
 
 ## Slice 5: Frontend board and detail views  [LIGHT, STRONG for socket state sync]
 - Auth pages, kanban-style board, job detail, comments, assignment UI
@@ -53,16 +56,23 @@ Done when: manager and technician accounts use the board live in two windows.
 ## Slice 6: SLA monitoring with BullMQ  [STRONG]
 - Repeatable scan job, notification job, dedupe keys, backoff retries
 - Audit entries for every SLA event
-Done when: tests show a retried job produces exactly one notification.
+Done when: tests show a retried job produces exactly one notification, and a
+test shows the event-claim transaction reads work-order state inside the
+same transaction that claims it, not from an earlier read.
 
 ## Slice 7: Analytics dashboard  [LIGHT, STRONG for SQL aggregation review]
 - Aggregation endpoints (tenant-scoped) and dashboard charts
-Done when: all six metrics render from seeded data and match hand-checked numbers.
+Done when: all six metrics render from seeded data, match hand-checked
+numbers, and each metric's formula is written down in LEDGER.md design
+decisions.
 
 ## Slice 8: Customer portal and file uploads  [LIGHT]
 - Customer sees only their jobs, approves or declines quotes
 - Device photo uploads to S3/R2 via presigned URLs
-Done when: a customer can submit, approve, and upload; cannot see others' jobs.
+Done when: a customer can submit, approve, and upload; cannot see others'
+jobs; the invite -> activate -> login flow works end to end; uploads reject
+wrong file types/oversized files; and an unconfirmed upload is cleaned up
+after a defined TTL.
 
 ## Slice 9: Testing hardening  [STRONG for isolation tests, LIGHT for scaffolding]
 - Tenant-isolation suite across REST and WebSocket
