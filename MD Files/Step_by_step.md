@@ -20,3 +20,5 @@ Step 6: Finish — unchanged, Prompt 7 for resume bullets once things are implem
 Habits — all four still apply as written, no changes.
 
 So: everything before Step 2.5 is done, Step 2.5 is in progress pending that one confirmation, and Steps 3 onward haven't started — LEDGER.md should still say "Current slice: P." Which of the two outcomes above did the gap-fill chat actually give you?
+
+Stuff
