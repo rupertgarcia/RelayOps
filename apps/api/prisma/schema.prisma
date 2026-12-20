@@ -1,0 +1,361 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  TECHNICIAN
+  CUSTOMER
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum WorkOrderStatus {
+  SUBMITTED
+  DIAGNOSIS
+  AWAITING_APPROVAL
+  IN_PROGRESS
+  QUALITY_CHECK
+  COMPLETED
+  CANCELLED
+  DECLINED
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum CommentVisibility {
+  INTERNAL
+  CUSTOMER
+}
+
+enum AuditAction {
+  WORK_ORDER_CREATED
+  STATUS_CHANGED
+  ASSIGNED
+  UPDATED
+  DIAGNOSIS_SAVED
+  QC_RECORDED
+  COMMENT_ADDED
+  SLA_APPROACHING
+  SLA_OVERDUE
+  SLA_ESCALATED
+  SLA_NOTIFICATION_FAILED
+}
+
+enum NotificationType {
+  SLA_APPROACHING
+  SLA_OVERDUE
+  SLA_ESCALATED
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Tenant {
+  id        String       @id @default(uuid()) @db.Uuid
+  slug      String       @unique
+  name      String
+  status    TenantStatus @default(ACTIVE)
+  timezone  String       @default("UTC")
+  createdAt DateTime     @default(now())
+
+  users           User[]
+  refreshSessions RefreshSession[]
+  customers       Customer[]
+  devices         Device[]
+  categories      RepairCategory[]
+  workOrders      WorkOrder[]
+  comments        Comment[]
+  attachments     Attachment[]
+  auditLogs       AuditLog[]
+  notifications   Notification[]
+  slaSettings     SlaSetting[]
+  portalInvites   PortalInvite[]
+  counter         TenantCounter?
+}
+
+model TenantCounter {
+  tenantId            String @id @db.Uuid
+  nextWorkOrderNumber Int    @default(1)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  email        String
+  name         String
+  passwordHash String
+  role         Role
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  tenant           Tenant           @relation(fields: [tenantId], references: [id])
+  refreshSessions  RefreshSession[]
+  customerProfile  Customer?
+  createdOrders    WorkOrder[]      @relation("WorkOrderCreator")
+  assignedOrders   WorkOrder[]      @relation("WorkOrderAssignee")
+  qcRecordedOrders WorkOrder[]      @relation("WorkOrderQcBy")
+  comments         Comment[]
+  attachments      Attachment[]
+  auditActions     AuditLog[]
+  notifications    Notification[]
+  invitesCreated   PortalInvite[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, email])
+  @@index([tenantId, role])
+}
+
+model RefreshSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?
+  createdAt DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [tenantId, userId], references: [tenantId, id])
+
+  @@index([tenantId, userId])
+  @@index([expiresAt])
+}
+
+model Customer {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  userId    String?  @unique @db.Uuid
+  name      String
+  email     String?
+  phone     String?
+  createdAt DateTime @default(now())
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id])
+  user       User?          @relation(fields: [userId], references: [id])
+  devices    Device[]
+  workOrders WorkOrder[]
+  invites    PortalInvite[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, email])
+  @@index([tenantId, name])
+}
+
+model Device {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  customerId   String   @db.Uuid
+  type         String
+  brand        String?
+  model        String?
+  serialNumber String?
+  createdAt    DateTime @default(now())
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id])
+  customer   Customer    @relation(fields: [tenantId, customerId], references: [tenantId, id])
+  workOrders WorkOrder[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, customerId, id])
+  @@index([tenantId, customerId])
+}
+
+model RepairCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  name      String
+  createdAt DateTime @default(now())
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id])
+  workOrders WorkOrder[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+}
+
+model SlaSetting {
+  id                   String   @id @default(uuid()) @db.Uuid
+  tenantId             String   @db.Uuid
+  priority             Priority
+  targetMinutes        Int
+  warnBeforeMinutes    Int
+  escalateAfterMinutes Int
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, priority])
+}
+
+model WorkOrder {
+  id                String          @id @default(uuid()) @db.Uuid
+  tenantId          String          @db.Uuid
+  number            Int
+  customerId        String          @db.Uuid
+  deviceId          String          @db.Uuid
+  categoryId        String          @db.Uuid
+  createdById       String          @db.Uuid
+  assigneeId        String?         @db.Uuid
+  title             String
+  description       String
+  status            WorkOrderStatus @default(SUBMITTED)
+  priority          Priority        @default(NORMAL)
+  diagnosisNote     String?
+  quoteAmountCents  Int?
+  quoteNote         String?
+  approvedAt        DateTime?
+  qcPassedAt        DateTime?
+  qcPassedById      String?         @db.Uuid
+  slaTargetMinutes  Int
+  dueAt             DateTime
+  slaPausedAt       DateTime?
+  slaPausedTotalSec Int             @default(0)
+  completedAt       DateTime?
+  closedAt          DateTime?
+  version           Int             @default(1)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id])
+  customer   Customer       @relation(fields: [tenantId, customerId], references: [tenantId, id])
+  device     Device         @relation(fields: [tenantId, customerId, deviceId], references: [tenantId, customerId, id])
+  category   RepairCategory @relation(fields: [tenantId, categoryId], references: [tenantId, id])
+  createdBy  User           @relation("WorkOrderCreator", fields: [tenantId, createdById], references: [tenantId, id])
+  assignee   User?          @relation("WorkOrderAssignee", fields: [assigneeId], references: [id])
+  qcPassedBy User?          @relation("WorkOrderQcBy", fields: [qcPassedById], references: [id])
+
+  comments      Comment[]
+  attachments   Attachment[]
+  auditLogs     AuditLog[]
+  notifications Notification[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([tenantId, assigneeId, status])
+  @@index([tenantId, customerId])
+  @@index([tenantId, categoryId])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, completedAt])
+}
+
+model Comment {
+  id          String            @id @default(uuid()) @db.Uuid
+  tenantId    String            @db.Uuid
+  workOrderId String            @db.Uuid
+  authorId    String            @db.Uuid
+  body        String
+  visibility  CommentVisibility @default(INTERNAL)
+  createdAt   DateTime          @default(now())
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  workOrder WorkOrder @relation(fields: [tenantId, workOrderId], references: [tenantId, id])
+  author    User      @relation(fields: [tenantId, authorId], references: [tenantId, id])
+
+  @@index([tenantId, workOrderId, createdAt])
+}
+
+model Attachment {
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @db.Uuid
+  workOrderId  String    @db.Uuid
+  uploadedById String    @db.Uuid
+  storageKey   String    @unique
+  contentType  String
+  sizeBytes    Int
+  confirmedAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  tenant     Tenant    @relation(fields: [tenantId], references: [id])
+  workOrder  WorkOrder @relation(fields: [tenantId, workOrderId], references: [tenantId, id])
+  uploadedBy User      @relation(fields: [tenantId, uploadedById], references: [tenantId, id])
+
+  @@index([tenantId, workOrderId])
+  @@index([tenantId, confirmedAt, createdAt])
+}
+
+model PortalInvite {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @db.Uuid
+  customerId  String    @db.Uuid
+  tokenHash   String    @unique
+  email       String
+  createdById String    @db.Uuid
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  customer  Customer @relation(fields: [tenantId, customerId], references: [tenantId, id])
+  createdBy User     @relation(fields: [tenantId, createdById], references: [tenantId, id])
+
+  @@index([tenantId, customerId])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id           String           @id @default(uuid()) @db.Uuid
+  tenantId     String           @db.Uuid
+  workOrderId  String           @db.Uuid
+  action       AuditAction
+  actorId      String?          @db.Uuid
+  actorRole    Role?
+  fromStatus   WorkOrderStatus?
+  toStatus     WorkOrderStatus?
+  reason       String?
+  metadata     Json?
+  versionAfter Int?
+  dedupeKey    String?
+  createdAt    DateTime         @default(now())
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  workOrder WorkOrder @relation(fields: [tenantId, workOrderId], references: [tenantId, id])
+  actor     User?     @relation(fields: [actorId], references: [id])
+
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, workOrderId, createdAt])
+  @@index([tenantId, createdAt])
+}
+
+model Notification {
+  id          String             @id @default(uuid()) @db.Uuid
+  tenantId    String             @db.Uuid
+  workOrderId String             @db.Uuid
+  recipientId String             @db.Uuid
+  type        NotificationType
+  dedupeKey   String
+  status      NotificationStatus @default(PENDING)
+  attempts    Int                @default(0)
+  payload     Json?
+  sentAt      DateTime?
+  readAt      DateTime?
+  createdAt   DateTime           @default(now())
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  workOrder WorkOrder @relation(fields: [tenantId, workOrderId], references: [tenantId, id])
+  recipient User      @relation(fields: [tenantId, recipientId], references: [tenantId, id])
+
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, recipientId, readAt])
+}

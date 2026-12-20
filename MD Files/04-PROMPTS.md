@@ -2,6 +2,9 @@
 
 Copy, fill the <brackets>, paste into a NEW chat inside the Project.
 
+See 03-PROCESS.md for the rules these prompts assume (scoped architecture
+changes only, the slice autonomy boundary, fixed review cadence).
+
 ---
 ## 1. Planning prompt (Slice P, strongest model, no code)
 
@@ -57,8 +60,7 @@ address:
 16. General error handling outside the main REST/SLA happy paths.
 17. Tenant timezone field's actual effect, if any, beyond display.
 18. Confirm every slice number referenced anywhere in the document maps to
-    02-SLICES.md (Attachments and customer portal are Slice 8; Analytics is
-    Slice 7). If a feature doesn't fit a listed slice, say so explicitly.
+    02-SLICES.md. If a feature doesn't fit a listed slice, say so explicitly.
 
 Where ARCHITECTURE.md is ambiguous or silent on one of these, write the
 missing piece. Where it's already correct, write one line confirming that
@@ -68,16 +70,30 @@ End with a short changelog: sections added, sections left untouched, and
 any of the 18 items that still need a decision from me before they can be
 specified.
 
+**Note (per 03-PROCESS.md Rule 1):** this broad-pass format is for the one
+foundational gap-fill only. Any later change to ARCHITECTURE.md uses a
+scoped patch instead — name the section, make the edit, done.
+
 ---
 ## 2. Slice start prompt (new chat for every slice)
 
 Read LEDGER.md and ARCHITECTURE.md. We are doing Slice <N>: <name>
 (see 02-SLICES.md for scope and "Done when").
 Files I am attaching: <list only the files this slice touches>.
-Step 1: list every file you will create or change, with one line each. Then stop
-and wait for my "go".
-Step 2 (after "go"): output complete files with paths, in the order I should
-create them, then the exact commands to run, then the tests.
+
+Step 1: list every file you will create or change, with one line each. For
+any tooling or convention choice with no architectural consequence that is
+easy to reverse later (file format, which config file holds what, a
+library's minor version), just pick the sensible default and note it in
+your file list — don't stop to ask. Only stop and wait for my "go" if a
+choice is hard to reverse, has security or data-integrity consequences, or
+would contradict something ARCHITECTURE.md already decided — and say which
+of those it is.
+
+Step 2 (after "go", or immediately if Step 1 raised nothing to decide):
+output complete files with paths, in the order I should create them, then a
+single shell script using heredocs that creates every one of those files in
+one run, then the exact commands to run, then the tests.
 End with the LEDGER entry in the format from LEDGER.md.
 
 ---
